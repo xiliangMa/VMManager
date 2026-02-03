@@ -19,9 +19,34 @@ mod qemu;
 use handler::{auth_handler, vm_handler, template_handler, user_handler};
 use config::Config;
 
+async fn run_migrations() -> Result<(), Box<dyn std::error::Error>> {
+    use sea_orm_migration::MigratorTrait;
+    
+    let config = Config::from_env()?;
+    let db = Database::connect(&config.database_url).await?;
+    
+    println!("Running database migrations...");
+    
+    // 使用嵌入式迁移
+    let runner = sea_orm_migration::Migrator::new(
+        sea_orm_migration::Migrations::get_migrations().unwrap()
+    ).await;
+    
+    runner.run(&db).await?;
+    
+    println!("✅ Migrations completed successfully!");
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     dotenv().ok();
+
+    // 检查是否运行迁移模式
+    let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(|s| s.as_str()) == Some("migrate") {
+        return run_migrations().await;
+    }
 
     let config = Config::from_env()?;
     let server_port = config.server_port;

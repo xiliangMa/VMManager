@@ -23,6 +23,16 @@ tempfile = "3.8"
 rand = "0.8"
 lazy_static = "1.4"
 chrono = { version = "0.4", features = ["std"] }
+sea-orm-migration = "0.12"
 
 [dev-dependencies]
 tokio-test = "0.4"
+
+[[bin]]
+name = "vm-manager"
+path = "src/main.rs"
+
+[[bin]]
+name = "vm-manager-migrate"
+path = "src/main.rs"
+args = ["migrate"]
