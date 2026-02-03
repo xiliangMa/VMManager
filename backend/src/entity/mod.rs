@@ -1,6 +1,6 @@
-mod template;
-mod user;
-mod vm_instance;
+pub mod template;
+pub mod user;
+pub mod vm_instance;
 
 pub use template::{
     ActiveModel as TemplateActiveModel, Column as TemplateColumn, Entity as TemplateEntity,
