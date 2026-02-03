@@ -3,6 +3,7 @@ use axum::{
     Router,
     Extension,
 };
+use tower_http::cors::{CorsLayer, Any};
 use tokio::net::TcpListener;
 use std::net::SocketAddr;
 use dotenv::dotenv;
@@ -19,13 +20,19 @@ use handler::{auth_handler, vm_handler, template_handler, user_handler};
 use config::Config;
 
 #[tokio::main]
-async fn main() {
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
     dotenv().ok();
 
-    let config = Config::from_env().expect("Failed to load config");
+    let config = Config::from_env()?;
+    let server_port = config.server_port;
     let db = Database::connect(&config.database_url)
         .await
         .expect("Failed to connect to database");
+
+    let cors = CorsLayer::new()
+        .allow_origin(Any)
+        .allow_methods(Any)
+        .allow_headers(Any);
 
     let app = Router::new()
         .route("/health", get(|| async { "OK" }))
@@ -47,13 +54,16 @@ async fn main() {
         .route("/api/users/:id", get(user_handler::get_user))
         .route("/api/users/:id", put(user_handler::update_user))
         .route("/api/users/:id", delete(user_handler::delete_user))
+        .layer(cors)
         .layer(Extension(config))
         .layer(Extension(db));
 
-    let addr = SocketAddr::from(([127, 0, 0, 1], 8080));
-    println!("VM Manager API running on http://{}", addr);
-    println!("Swagger UI: http://{}/swagger-ui", addr);
+    let addr = SocketAddr::from(([0, 0, 0, 0], server_port));
+    println!("🚀 VM Manager API running on http://{}", addr);
+    println!("📚 Swagger UI: http://{}/swagger-ui", addr);
     
-    let listener = TcpListener::bind(&addr).await.unwrap();
-    axum::serve(listener, app).await.unwrap();
+    let listener = TcpListener::bind(&addr).await?;
+    axum::serve(listener, app).await?;
+
+    Ok(())
 }
