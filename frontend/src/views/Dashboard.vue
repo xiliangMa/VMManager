@@ -33,7 +33,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, reactive } from 'vue';
+import { onMounted, reactive } from 'vue';
 import { vmApi, type VM } from '../api/vm';
 import { useAuthStore } from '../stores/auth';
 
