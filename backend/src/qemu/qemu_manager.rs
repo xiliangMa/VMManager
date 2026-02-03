@@ -1,4 +1,4 @@
-use std::process::{Command, Child};
+use std::process::{Command};
 use std::sync::Mutex;
 use sea_orm::DatabaseConnection;
 use lazy_static::lazy_static;
@@ -11,11 +11,6 @@ lazy_static! {
     static ref VNC_PORT_MUTEX: Mutex<u16> = Mutex::new(5900);
 }
 
-pub struct QemuInstance {
-    pub child: Child,
-    pub vnc_port: u16,
-}
-
 pub struct QemuManager;
 
 impl QemuManager {
@@ -23,14 +18,20 @@ impl QemuManager {
         Self
     }
 
-    async fn get_template(&self, db: &DatabaseConnection, template_id: i32) -> Option<TemplateModel> {
-        TemplateService::find_by_id(db, template_id).await
+    async fn get_template(&self, db: &DatabaseConnection, template_id: i32) -> Result<TemplateModel, sea_orm::DbErr> {
+        TemplateService::find_by_id(db, template_id)
+            .await
+            .ok_or_else(|| sea_orm::DbErr::Custom("Template not found".to_string()))
     }
 
     pub async fn start_vm(&self, vm: &VmInstanceModel, db: &DatabaseConnection) -> Result<(i32, i32), std::io::Error> {
         let config = Config::from_env().expect("Failed to load config");
-        let template = self.get_template(db, vm.template_id).await
-            .expect("Template not found");
+        let template = match self.get_template(db, vm.template_id).await {
+            Ok(t) => t,
+            Err(e) => {
+                return Err(std::io::Error::new(std::io::ErrorKind::NotFound, e.to_string()));
+            }
+        };
 
         let mut port_guard = VNC_PORT_MUTEX.lock().unwrap();
         let vnc_port = *port_guard;
