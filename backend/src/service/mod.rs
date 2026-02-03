@@ -1,6 +1,6 @@
-mod user_service;
-mod vm_service;
-mod template_service;
+pub mod user_service;
+pub mod vm_service;
+pub mod template_service;
 
 pub use user_service::*;
 pub use vm_service::*;

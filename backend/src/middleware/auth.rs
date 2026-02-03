@@ -6,7 +6,10 @@ use axum::{
 };
 use jsonwebtoken::{decode, Validation, DecodingKey};
 use serde::{Deserialize, Serialize};
+use sea_orm::DatabaseConnection;
+
 use crate::config::Config;
+use crate::service::user_service::UserService;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Claims {
@@ -26,6 +29,12 @@ pub async fn auth_middleware(
         .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?
         .clone();
 
+    let db = req
+        .extensions()
+        .get::<DatabaseConnection>()
+        .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?
+        .clone();
+
     let auth_header = req
         .headers()
         .get("Authorization")
@@ -42,7 +51,11 @@ pub async fn auth_middleware(
     )
     .map_err(|_| StatusCode::UNAUTHORIZED)?;
 
-    req.extensions_mut().insert(token_data.claims);
+    let user = UserService::find_by_id(&db, token_data.claims.sub)
+        .await
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+
+    req.extensions_mut().insert(user);
 
     Ok(next.run(req).await)
 }
@@ -54,6 +67,12 @@ pub async fn admin_middleware(
     let config = req
         .extensions()
         .get::<Config>()
+        .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?
+        .clone();
+
+    let db = req
+        .extensions()
+        .get::<DatabaseConnection>()
         .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?
         .clone();
 
@@ -77,7 +96,11 @@ pub async fn admin_middleware(
         return Err(StatusCode::FORBIDDEN);
     }
 
-    req.extensions_mut().insert(token_data.claims);
+    let user = UserService::find_by_id(&db, token_data.claims.sub)
+        .await
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+
+    req.extensions_mut().insert(user);
 
     Ok(next.run(req).await)
 }

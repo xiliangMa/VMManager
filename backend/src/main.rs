@@ -1,10 +1,12 @@
 use axum::{
     routing::{get, post, put, delete},
     Router,
+    Extension,
 };
 use tokio::net::TcpListener;
 use std::net::SocketAddr;
 use dotenv::dotenv;
+use sea_orm::Database;
 
 mod config;
 mod handler;
@@ -14,10 +16,16 @@ mod service;
 mod qemu;
 
 use handler::{auth_handler, vm_handler, template_handler, user_handler};
+use config::Config;
 
 #[tokio::main]
 async fn main() {
     dotenv().ok();
+
+    let config = Config::from_env().expect("Failed to load config");
+    let db = Database::connect(&config.database_url)
+        .await
+        .expect("Failed to connect to database");
 
     let app = Router::new()
         .route("/health", get(|| async { "OK" }))
@@ -38,7 +46,9 @@ async fn main() {
         .route("/api/users", get(user_handler::list_users))
         .route("/api/users/:id", get(user_handler::get_user))
         .route("/api/users/:id", put(user_handler::update_user))
-        .route("/api/users/:id", delete(user_handler::delete_user));
+        .route("/api/users/:id", delete(user_handler::delete_user))
+        .layer(Extension(config))
+        .layer(Extension(db));
 
     let addr = SocketAddr::from(([127, 0, 0, 1], 8080));
     println!("VM Manager API running on http://{}", addr);
